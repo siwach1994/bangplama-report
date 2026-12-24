@@ -98,7 +98,7 @@
   };
   var PART_ICONS = { text: 'message', image: 'image', location: 'pin', maplink: 'link', contact: 'user' };
   var AUDIT_LABELS = {
-    tick: 'ติ๊กว่าดำเนินการแล้ว', untick: 'ยกเลิกการติ๊ก',
+    tick: 'กดว่าเสร็จแล้ว', untick: 'เปลี่ยนเป็นยังไม่ทำ',
     hide: 'ซ่อน · ไม่ใช่รายการรับแจ้ง', unhide: 'คืนรายการ',
     start: 'รับงาน', work: 'บันทึกผลการปฏิบัติงาน', group: 'รวมเป็นงานเดียว', samejob: 'เคสซ้ำ · รวมเข้าเคสเดิม', wphoto: 'เพิ่มรูปหน้างาน', wphotodel: 'ลบรูปหน้างาน', repeat: 'ดับอีกรอบที่จุดเดิม', unrepeat: 'ยกเลิกดับอีกรอบ', ungroup: 'เอาออกจากงานรวม'
   };
@@ -178,7 +178,7 @@
     hiddenOpen: false,
     me: { name: '' },
     caseData: null,
-    galleryIdx: 0,
+    pendingSrc: 0, caseBack: '', moreOpen: false,
     days: null,
     searchQ: '',
     searchResults: null,
@@ -325,18 +325,18 @@
     var pct = n.total ? Math.round(n.done / n.total * 100) : 0;
     var chip = n.total === 0 ? '<span class="status hidden">ยังไม่มีรายการ</span>'
       : n.todo === 0 ? '<span class="status done">' + icon('check', 14) + 'ครบทุกรายการ</span>'
-        : '<span class="status todo">ยังไม่ติ๊ก ' + n.todo + ' รายการ</span>';
+        : '<span class="status todo">ยังไม่เสร็จ ' + n.todo + ' งาน</span>';
     return '<section id="summary" class="card summary summary-hero">' +
       ringHtml(pct, n.total) +
       '<div class="sum-text"><div class="summary-num"><span class="big">' + n.done + '</span><span class="of">/ ' + n.total + '</span></div>' +
-      '<div class="lbl">ดำเนินการแล้ว</div><div class="sum-chips">' + chip + '</div></div></section>';
+      '<div class="lbl">เสร็จแล้ว</div><div class="sum-chips">' + chip + '</div></div></section>';
   }
 
   /** วงแหวนความคืบหน้า */
   function ringHtml(pct, total) {
     var r = 30, c = 2 * Math.PI * r;
     var off = c * (1 - pct / 100);
-    return '<div class="ring" role="progressbar" aria-label="ดำเนินการแล้ว ' + pct + '%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '">' +
+    return '<div class="ring" role="progressbar" aria-label="เสร็จแล้ว ' + pct + '%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '">' +
       '<svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="' + r + '" fill="none" stroke="#E6E8EE" stroke-width="8"/>' +
       '<circle cx="38" cy="38" r="' + r + '" fill="none" stroke="' + (total && pct === 100 ? '#0F766E' : 'url(#ringg)') + '" stroke-width="8" stroke-linecap="round" ' +
       'stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 38 38)"/>' +
@@ -386,7 +386,7 @@
         '<button class="btn" data-action="hint-close">เข้าใจแล้ว</button></section>';
     }
     html += '<div class="chips" role="group" aria-label="กรองรายการ">' +
-      filterChip('all', 'ทั้งหมด', n.total) + filterChip('todo', 'ยังไม่ติ๊ก', n.todo) + filterChip('done', 'ติ๊กแล้ว', n.done) +
+      filterChip('all', 'ทั้งหมด', n.total) + filterChip('todo', 'ยังไม่เสร็จ', n.todo) + filterChip('done', 'เสร็จแล้ว', n.done) +
       '</div>';
     if (state.day.carryoverCount > 0) {
       html += '<a class="banner warn" href="#/pending/' + state.date + '">' + icon('alert') + '<span>ค้างจากวันก่อน ' + state.day.carryoverCount + ' รายการ</span>' + icon('chevR') + '</a>';
@@ -398,7 +398,7 @@
       html += emptyHtml(state.date === todayKey() ? 'วันนี้ยังไม่มีรายการรับแจ้ง' : 'วันนี้ไม่มีรายการรับแจ้ง',
         'รายการจะขึ้นเมื่อมีข้อความ “ได้รับแจ้ง”, เบอร์+สถานที่ หรือรูป+พิกัด ในกลุ่มรับแจ้ง');
     } else if (!list.length) {
-      html += emptyHtml(state.filter === 'todo' ? 'ติ๊กครบทุกรายการแล้ว' : 'ยังไม่มีรายการที่ติ๊ก', '');
+      html += emptyHtml(state.filter === 'todo' ? 'เสร็จครบทุกงานแล้ว' : 'ยังไม่มีงานที่เสร็จ', '');
     } else {
       html += '<div class="case-list">' + list.map(caseCardHtml).join('') + '</div>';
     }
@@ -426,20 +426,10 @@
       esc(label) + ' <span class="n">' + n + '</span></button>';
   }
 
-  function sourceBadges(c) {
-    return '<div class="src-row">' + (c.sources || []).map(function (s) {
-      var m = SOURCES[s];
-      if (!m) return '';
-      return '<span class="src' + (m.auto ? ' auto' : '') + '"' +
-        (m.auto ? ' title="' + esc(m.auto) + '"' : '') + '>' +
-        icon(m.icon, 14) + m.label + '</span>';
-    }).join('') + '</div>';
-  }
-
   function statusPill(c) {
     if (c.hidden) return '<span class="status hidden">ซ่อนแล้ว</span>';
-    if (!c.done && c.workStatus === 'doing') return '<span class="status doing">กำลังทำ</span>';
-    return c.done ? '<span class="status done">ดำเนินการแล้ว</span>' : '<span class="status todo">ยังไม่ติ๊ก</span>';
+    if (!c.done && c.workStatus === 'doing') return '<span class="status doing">กำลังทำ' + (c.workBy ? ' · ' + esc(c.workBy) : '') + '</span>';
+    return c.done ? '<span class="status done">เสร็จแล้ว</span>' : '<span class="status todo">ยังไม่ทำ</span>';
   }
 
   function infoChips(c) {
@@ -467,10 +457,10 @@
   function tickButton(c, big) {
     if (c.done) {
       return '<button class="tick-btn done' + (big ? ' big' : '') + '" data-action="tick" data-id="' + esc(c.caseId) + '" aria-pressed="true">' +
-        icon('checkSquare', 22) + '<span>ดำเนินการแล้ว <small>· ' + esc(c.doneBy || '') + ' ' + esc(c.doneAt || '') + '</small></span></button>';
+        icon('checkSquare', 22) + '<span>เสร็จแล้ว <small>· ' + esc(c.doneBy || '') + ' ' + esc(c.doneAt || '') + '</small></span></button>';
     }
     return '<button class="tick-btn todo' + (big ? ' big' : '') + '" data-action="tick" data-id="' + esc(c.caseId) + '" aria-pressed="false">' +
-      icon('square', 22) + '<span>ติ๊กว่าดำเนินการแล้ว</span></button>';
+      icon('square', 22) + '<span>กดเมื่อทำเสร็จแล้ว</span></button>';
   }
 
   function hideButton(c) {
@@ -490,13 +480,12 @@
   function caseCardHtml(c) {
     return '<article class="case ' + (c.done ? 'is-done' : 'is-todo') + '" aria-label="รายการ #' + c.seq + '">' +
       '<div class="case-head"><span class="case-time mono">' + esc(c.time) + '</span><span class="case-seq">#' + c.seq + '</span>' + statusPill(c) + '</div>' +
-      sourceBadges(c) +
       '<a class="case-body" href="#/case/' + encodeURIComponent(c.caseId) + '"><h3>' + esc(c.title) + '</h3>' +
       (c.detail ? '<p>' + esc(c.detail) + '</p>' : '') + '</a>' +
       dupLine(c) + groupLine(c) + thumbsHtml(c) + infoChips(c) +
       '<div class="reporter">' + (c.group ? '<span class="grp-tag">' + esc(c.group) + '</span>' : '') +
       'แจ้งในกลุ่มโดย ' + esc(c.reporterName || 'ไม่ทราบชื่อ') + '</div>' +
-      tickButton(c) + hideButton(c) +
+      tickButton(c) +
       '</article>';
   }
 
@@ -523,7 +512,7 @@
     var noCoords = cases.length - withCoords.length;
     if (!cases.length) return emptyHtml('ไม่มีรายการให้แสดงบนแผนที่', '');
     return '<div class="map-wrap"><div id="map" class="map" role="application" aria-label="แผนที่จุดรับแจ้ง"></div>' +
-      '<div class="map-legend"><div><span class="dot todo"></span>ยังไม่ติ๊ก</div><div><span class="dot done"></span>ดำเนินการแล้ว</div></div>' +
+      '<div class="map-legend"><div><span class="dot todo"></span>ยังไม่เสร็จ</div><div><span class="dot done"></span>เสร็จแล้ว</div></div>' +
       (noCoords ? '<button class="map-nocoords" data-action="view" data-view="list">ไม่มีพิกัด ' + noCoords + ' จุด · ดูในรายการ</button>' : '') +
       '</div>' +
       (withCoords.length ? '' : '<p class="map-empty">รายการวันนี้ยังไม่มีพิกัด</p>');
@@ -621,10 +610,12 @@
 
   function showCase(id, silent) {
     destroyMap();
+    // เข้าจากหน้างานค้าง → ปุ่มกลับพากลับไปหน้างานค้าง
+    if (state.screen !== 'case') state.caseBack = state.screen === 'pending' ? '#/pending/' + state.pendingBefore : '';
     state.screen = 'case';
     if (!silent) {
       state.caseData = null;
-      state.galleryIdx = 0;
+      state.moreOpen = false;
       renderCase(null);
       window.scrollTo(0, 0);
     }
@@ -642,10 +633,10 @@
 
   function renderCase(error, notFound) {
     var c = state.caseData;
-    var back = '#/day/' + (c ? c.reportDate : state.date);
+    var back = state.caseBack || '#/day/' + (c ? c.reportDate : state.date);
     var html = demoFlag() + '<header class="topbar solo"><a class="icon-btn" href="' + back + '" aria-label="กลับไปหน้ารายการ">' + icon('chevL', 22) + '</a>' +
-      '<div class="topbar-text"><div class="topbar-sub">' + (c ? 'รายการ #' + c.seq + ' · ' + shortDate(c.reportDate) + ' ' + esc(c.time) : '&nbsp;') + '</div>' +
-      '<h1>รายละเอียดรายการ</h1></div></header><main class="content">';
+      '<div class="topbar-text"><div class="topbar-sub">' + (c ? 'แจ้ง ' + shortDate(c.reportDate) + ' ' + esc(c.time) + ' น.' : '&nbsp;') + '</div>' +
+      '<h1>' + (c ? 'เคส #' + c.seq : 'เปิดเคส') + '</h1></div></header><main class="content">';
     if (error) {
       // เปิดจากการ์ดใน LINE ไม่มีหน้าก่อนหน้า จึงใช้ลิงก์กลับหน้ารายการ (เดิมปุ่ม "ลองใหม่" กลับไปย้อนหน้าซึ่งไม่ทำอะไร)
       app.innerHTML = html + '<div class="empty">' + icon('alert', 40) + '<b>' + (notFound ? 'ไม่พบรายการนี้' : 'โหลดข้อมูลไม่สำเร็จ') + '</b>' +
@@ -659,48 +650,52 @@
       return;
     }
 
-    if (c.photoFileIds.length) {
-      var cur = c.photoFileIds[Math.min(state.galleryIdx, c.photoFileIds.length - 1)];
-      html += '<div class="gallery"><button class="gallery-main" data-action="open-photo" data-file="' + esc(cur) + '" aria-label="ดูรูปเต็มจอ">' +
-        '<img data-photo="' + esc(cur) + '" data-size="full" alt="รูปจากผู้แจ้ง"></button>';
-      if (c.photoFileIds.length > 1) {
-        html += '<div class="thumbs">' + c.photoFileIds.map(function (id, i) {
-          return '<button class="thumb" data-action="gallery" data-idx="' + i + '" aria-label="รูปที่ ' + (i + 1) + '"' +
-            (i === state.galleryIdx ? ' aria-current="true"' : '') + '><img data-photo="' + esc(id) + '" data-size="thumb" alt=""></button>';
-        }).join('') + '</div>';
-      }
-      html += '</div>';
-    } else {
-      html += '<div class="no-photo">' + icon('image', 18) + 'ไม่มีรูปแนบ</div>';
-    }
+    // ลำดับหน้า (23 ธ.ค. 2569): ที่ไหน/อาการ/โทร/นำทาง → งานที่ต้องทำ → รูปหน้างาน → ข้อมูลอื่นพับไว้
+    var calls = (c.phones || []).map(function (p) {
+      return '<a class="btn call" href="tel:' + esc(p) + '" aria-label="โทร ' + esc(fmtPhone(p)) + '">' + icon('phone', 18) + '<span>โทร <span class="nowrap">' + esc(fmtPhone(p)) + '</span></span></a>';
+    });
+    var nav = hasCoords(c) ? '<a class="btn geo" href="' + esc(navUrl(c)) + '" target="_blank" rel="noopener">' + icon('nav', 18) + 'นำทาง</a>'
+      : c.mapsUrl ? '<a class="btn geo" href="' + esc(c.mapsUrl) + '" target="_blank" rel="noopener">' + icon('nav', 18) + 'เปิดแผนที่</a>' : '';
+    var none = [!nav && 'ไม่มีพิกัด', !calls.length && 'ไม่มีเบอร์โทร'].filter(Boolean).join(' · ');
+    var place = c.address || c.approxAddress;
+    html += '<section class="card detail-card"><div class="case-head">' + (c.group ? '<span class="grp-tag">' + esc(c.group) + '</span>' : '') + statusPill(c) + '</div>' +
+      '<h2>' + esc(c.title || 'รายการรับแจ้ง') + '</h2>' + (c.detail ? '<p class="desc">' + esc(c.detail) + '</p>' : '') +
+      (place && String(c.title || '').indexOf(place) < 0 ? '<p class="desc place">' + icon('pin', 16) + '<span>' + esc(place) + '</span></p>' : '') +
+      dupLine(c) + groupLine(c) + thumbsHtml(c) +
+      (calls.length || nav ? '<div class="btn-row one">' + nav + calls.join('') + '</div>' : '') +
+      '<p class="case-meta">แจ้งโดย ' + esc(c.reporterName || 'ไม่ทราบชื่อ') + (none ? ' · ' + none : '') + '</p></section>';
 
+    var bar = '';
+    if (c.hidden) {
+      html += '<button class="tick-btn done big" data-action="unhide" data-id="' + esc(c.caseId) + '">' + icon('undo', 22) + 'คืนรายการ (ซ่อนโดย ' + esc(c.hiddenBy) + ')</button>';
+    } else {
+      if (!c.groupMain) {
+        html += suggestSection(c) + (WORKLOG ? workSection(c) : tickButton(c, true));
+        if (WORKLOG) bar = workBar(c);
+      }
+      html += groupSection(c) + (WORKLOG ? '<div id="wp-wrap">' + wpSection(c) + '</div>' : '');
+    }
+    html += moreSection(c) + '<a class="to-pending" href="#/pending/' + addDays(todayKey(), 1) + '">' + icon('alert', 18) + 'ดูงานค้างทั้งหมด' + icon('chevR', 18) + '</a>';
+
+    app.innerHTML = html.replace('<main class="content">', '<main class="content' + (bar ? ' has-bar' : '') + '">') + '</main>' + bar;
+    hydratePhotos(app);
+  }
+
+  /** ข้อมูลที่ไม่ต้องใช้ตอนออกงาน: ที่มา วันลบ ข้อความที่รวมมา ประวัติ และปุ่มซ่อน (พับไว้) */
+  function moreSection(c) {
     var facts = [
       ['ที่มา', (c.sources || []).map(function (s) { return SOURCES[s] ? SOURCES[s].label : s; }).join(' + ')],
-      ['พิกัด', hasCoords(c)
-        ? '<a href="' + esc(navUrl(c)) + '" target="_blank" rel="noopener" class="mono">' + Number(c.lat).toFixed(5) + ', ' + Number(c.lng).toFixed(5) + '</a>'
-        : c.mapsUrl ? '<a href="' + esc(c.mapsUrl) + '" target="_blank" rel="noopener">ลิงก์แผนที่ (แปลงพิกัดไม่ได้)</a>' : 'ไม่มีพิกัด', true],
+      ['พิกัด', hasCoords(c) ? Number(c.lat).toFixed(5) + ', ' + Number(c.lng).toFixed(5) : ''],
       ['ที่อยู่', c.address],
       ['ที่อยู่โดยประมาณ', c.approxAddress],
-      ['เบอร์', (c.phones || []).map(function (p) {
-        return '<a href="tel:' + esc(p) + '" class="mono">' + esc(fmtPhone(p)) + '</a>';
-      }).join(', ') || 'ไม่มี', true],
-      ['กลุ่มที่แจ้ง', c.group],
-      ['ผู้แจ้ง', c.reporterName],
       ['รับแจ้ง', thaiDate(c.reportDate) + ' ' + c.time + ' น.'],
       ['ลบอัตโนมัติ', thaiDate(c.deleteOn)]
     ];
-    html += '<section class="card detail-card"><div class="case-head">' + sourceBadges(c).replace('class="src-row"', 'class="src-row" style="margin:0"') + statusPill(c) + '</div>' +
-      '<h2>' + esc(c.title) + '</h2>' + (c.detail ? '<p class="desc">' + esc(c.detail) + '</p>' : '') + dupLine(c) +
+    var html = '<details class="card more-card" data-more="case"' + (state.moreOpen ? ' open' : '') + '><summary><span>ข้อมูลเพิ่มเติม</span><small>' +
+      (c.hidden ? 'ที่มา · ประวัติ' : 'ประวัติ · ไม่ใช่รายการรับแจ้ง') + '</small></summary>' +
       '<dl class="facts">' + facts.filter(function (f) { return f[1]; }).map(function (f) {
-        return '<dt>' + f[0] + '</dt><dd>' + (f[2] ? f[1] : esc(f[1])) + '</dd>';
+        return '<dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd>';
       }).join('') + '</dl>';
-
-    var actions = [];
-    if (hasCoords(c)) actions.push('<a class="btn geo" href="' + esc(navUrl(c)) + '" target="_blank" rel="noopener">' + icon('nav', 18) + 'นำทาง</a>');
-    if (c.phones && c.phones[0]) actions.push('<a class="btn call" href="tel:' + esc(c.phones[0]) + '">' + icon('phone', 18) + 'โทร</a>');
-    if (actions.length) html += '<div class="btn-row' + (actions.length === 1 ? ' one' : '') + '">' + actions.join('') + '</div>';
-    html += '</section>';
-
     if (c.parts && c.parts.length) {
       html += '<section class="timeline"><h3>รวมจาก ' + c.parts.length + ' ข้อความในกลุ่ม</h3><ol>' + c.parts.map(function (p) {
         var label = PART_LABELS[p.type === 'text' ? p.kind : p.type] || p.type;
@@ -708,20 +703,23 @@
           (p.dup ? ' · โพสต์ซ้ำ' : '') + '</span><span class="who">' + esc(p.name) + '</span></li>';
       }).join('') + '</ol></section>';
     }
-
-    html += c.hidden
-      ? '<button class="tick-btn done big" data-action="unhide" data-id="' + esc(c.caseId) + '">' + icon('undo', 22) + 'คืนรายการ (ซ่อนโดย ' + esc(c.hiddenBy) + ')</button>'
-      : groupSection(c) + (c.groupMain ? '' : (WORKLOG ? workSection(c) : tickButton(c, true))) +
-        (WORKLOG ? '<div id="wp-wrap">' + wpSection(c) + '</div>' : '') + hideButton(c);
-
     if (c.audit && c.audit.length) {
-      html += '<h3 class="section-title">ประวัติ</h3><ul class="card audit">' + c.audit.map(function (a) {
+      html += '<h3 class="section-title">ประวัติ</h3><ul class="audit">' + c.audit.map(function (a) {
         return '<li><span>' + esc(AUDIT_LABELS[a.action] || a.action) + ' · ' + esc(a.name) + '</span><span class="when">' + shortDate(a.date) + ' ' + esc(a.time) + '</span></li>';
       }).join('') + '</ul>';
     }
+    return html + (c.hidden ? '' : hideButton(c)) + '</details>';
+  }
 
-    app.innerHTML = html + '</main>';
-    hydratePhotos(app);
+  /** แถบปุ่มหลักติดล่างจอ แสดงเฉพาะตอนยังไม่มีใครรับงาน (เปิดฟอร์มแล้วปุ่มบันทึกอยู่ท้ายฟอร์ม แป้นพิมพ์จะได้ไม่บัง) */
+  function workBar(c) {
+    var w = workDraft(c);
+    if (c.done || c.workStatus === 'doing' || w.open) return '';
+    var dis = w.saving ? ' disabled' : '';
+    return '<div class="work-bar" role="group" aria-label="อัปเดตงาน"><p>' +
+      (c.group ? 'กดแล้วแจ้งเข้าแชทที่เปิดหน้านี้ · ควรเปิดจากกลุ่ม ' + esc(c.group) : 'กดรับงานแล้ว ระบบแจ้งกลุ่มให้') + '</p>' +
+      '<div class="work-bar-btns"><button class="btn" data-action="work-open"' + dis + '>กรอกผลเลย</button>' +
+      '<button class="btn primary" data-action="work-start"' + dis + '>' + icon('user', 20) + (w.saving ? 'กำลังบันทึก…' : 'รับงาน') + '</button></div></div>';
   }
 
   // ---------- รวมหลายการแจ้งเป็นงานเดียว (ไฟดับวงกว้าง) ----------
@@ -743,6 +741,22 @@
       esc(m.title || 'รายการรับแจ้ง') + grpTag(m) + '</a>' + (extra || '') + '</li>';
   }
 
+  /** แจ้งใกล้กันอีก N รายการ: แถบเดียวเหนือช่องกรอกผล แตะแล้วจึงกางให้เลือก (จะได้รวมก่อนกรอก) */
+  function suggestSection(c) {
+    var no = dismissedCandidates(c.caseId);
+    var cand = (c.groupCandidates || []).filter(function (x) { return no.indexOf(x.caseId) < 0; });
+    if (!cand.length || c.done) return '';
+    return '<details class="card group-card suggest samejob"' + (groupBusy ? ' open' : '') + '><summary><span>' + icon('alert', 18) +
+      'มีแจ้งใกล้กันอีก ' + cand.length + ' รายการ</span><small>งานเดียวกัน?</small></summary>' +
+      '<p class="work-hint">ถ้าเป็นไฟดับจุดเดียวกัน กดรวม แล้วบันทึกผลครั้งเดียว</p>' +
+      '<ul class="group-list pick">' + cand.map(function (x) {
+        return '<li><label class="group-pick"><input type="checkbox" data-gid="' + esc(x.caseId) + '" checked>' +
+          '<span><span class="mono">' + esc(x.time) + '</span> <b>#' + x.seq + '</b> ' + esc(x.title || 'รายการรับแจ้ง') + grpTag(x) +
+          '<small>แจ้งโดย ' + esc(x.reporterName || '-') + '</small></span></label></li>';
+      }).join('') + '</ul><div class="btn-row"><button class="btn" data-action="group-dismiss">ไม่ใช่</button>' +
+      '<button class="btn primary" data-action="group-join"' + (groupBusy ? ' disabled' : '') + '>' + (groupBusy ? 'กำลังรวม…' : 'รวมที่เลือก') + '</button></div></details>';
+  }
+
   function groupSection(c) {
     if (c.groupMain) {
       var m = c.groupMain;
@@ -761,19 +775,6 @@
           return miniRow(m, '<button class="small-link" data-action="group-remove" data-id="' + esc(m.caseId) + '"' + (groupBusy ? ' disabled' : '') +
             ' aria-label="เอารายการ #' + m.seq + ' ออกจากงานรวม">เอาออก</button>');
         }).join('') + '</ul></section>';
-    }
-    var no = dismissedCandidates(c.caseId);
-    var cand = (c.groupCandidates || []).filter(function (x) { return no.indexOf(x.caseId) < 0; });
-    if (cand.length && !c.done) {
-      html += '<section class="card group-card suggest" aria-labelledby="grp-t"><h3 id="grp-t">' + icon('alert', 18) +
-        'มีแจ้งใกล้กันอีก ' + cand.length + ' รายการ</h3>' +
-        '<p class="work-hint">แจ้งห่างกันไม่เกิน 1 ชม. และอยู่ใกล้กัน ถ้าเป็นไฟดับจุดเดียวกัน รวมเป็นงานเดียว แล้วบันทึกผลครั้งเดียว</p>' +
-        '<ul class="group-list pick">' + cand.map(function (x) {
-          return '<li><label class="group-pick"><input type="checkbox" data-gid="' + esc(x.caseId) + '" checked>' +
-            '<span><span class="mono">' + esc(x.time) + '</span> <b>#' + x.seq + '</b> ' + esc(x.title || 'รายการรับแจ้ง') + grpTag(x) +
-            '<small>แจ้งโดย ' + esc(x.reporterName || '-') + '</small></span></label></li>';
-        }).join('') + '</ul><div class="btn-row"><button class="btn" data-action="group-dismiss">ไม่ใช่</button>' +
-        '<button class="btn primary" data-action="group-join"' + (groupBusy ? ' disabled' : '') + '>' + (groupBusy ? 'กำลังรวม…' : 'รวมที่เลือก') + '</button></div></section>';
     }
     // ลงซ้ำ: สองคนรับเรื่องเดียวกัน อีกคนทำเสร็จไปแล้ว → ให้รายการนี้เสร็จตามเคสเดิม ไม่ต้องกรอกผลใหม่
     // ดับอีกรอบที่จุดเดิม: ยังเป็นงานค้าง ฟอร์มผลงานเติมข้อมูลจุดเดิมให้
@@ -1023,19 +1024,9 @@
   function workSection(c) {
     var w = workDraft(c);
     var st = c.done ? 'done' : (c.workStatus === 'doing' ? 'doing' : 'todo');
-    var steps = [['todo', 'ยังไม่ทำ'], ['doing', 'กำลังทำ'], ['done', 'เสร็จแล้ว']];
-    var idx = { todo: 0, doing: 1, done: 2 }[st];
-    var html = '<section class="card work-card" aria-labelledby="work-t"><h3 id="work-t">ผลการปฏิบัติงาน</h3>' +
-      '<ol class="work-steps">' + steps.map(function (s, i) {
-        return '<li class="' + (i < idx ? 'past' : i === idx ? 'now' : '') + '"' + (i === idx ? ' aria-current="step"' : '') + '>' +
-          (i < idx ? icon('check', 14) : '') + s[1] + '</li>';
-      }).join('') + '</ol>';
-
+    if (st === 'todo' && !w.open) return ''; // ปุ่มอยู่แถบล่างจอ (workBar)
+    var html = '<section class="card work-card" aria-labelledby="work-t"><h3 id="work-t">' + (st === 'done' && !w.open ? 'ผลการปฏิบัติงาน' : 'กรอกผลงาน') + '</h3>';
     // liff.sendMessages ส่งเข้าแชทที่เปิดหน้านี้ ไม่ใช่กลุ่มของเคส จึงเตือนให้เปิดจากกลุ่มที่แจ้ง
-    if (c.group && st !== 'done') {
-      html += '<p class="work-hint grp-warn">' + icon('message', 16) + '<span>ข้อความรับงาน/ผลงานจะส่งเข้าแชทที่เปิดหน้านี้อยู่ · เคสนี้แจ้งในกลุ่ม <b>' +
-        esc(c.group) + '</b> ควรเปิดจากกลุ่มนั้น</span></p>';
-    }
     if (st === 'doing') html += '<p class="work-note">' + icon('user', 16) + 'รับงานโดย ' + esc(c.workBy || '') + ' · ' + esc(c.workAt || '') + ' น.</p>';
     if (st === 'done') html += '<p class="work-note done">' + icon('checkCircle', 16) + 'เสร็จแล้ว · ' + esc(c.doneBy || '') + ' ' + esc(c.doneAt || '') + ' น.</p>';
 
@@ -1045,34 +1036,45 @@
           return '<dt>' + esc(f.label.replace(' (ชื่อ ตำแหน่ง)', '')) + '</dt><dd>' + (esc(workValue(f, c.work)) || '<span class="muted">-</span>') + '</dd>';
         }).join('') + '</dl>';
       } else {
-        html += '<p class="work-empty">ติ๊กเสร็จแบบเดิม ยังไม่มีบันทึกผล</p>';
+        html += '<p class="work-empty">กดเสร็จไว้ ยังไม่ได้บันทึกผล</p>';
       }
       return html + '<div class="btn-row"><button class="btn" data-action="work-reopen">' + icon('undo', 18) + 'ยังไม่เสร็จ</button>' +
         '<button class="btn call" data-action="work-open">' + (c.work ? 'แก้ไขผล' : 'กรอกผล') + '</button></div></section>';
     }
 
-    if (st === 'todo' && !w.open) {
-      return html + '<button class="tick-btn todo big" data-action="work-start"' + (w.saving ? ' disabled' : '') + '>' + icon('user', 22) +
-        '<span>' + (w.saving ? 'กำลังบันทึก…' : 'รับงาน · แจ้งกลุ่มว่ากำลังไป') + '</span></button>' +
-        '<button class="text-btn work-skip" data-action="work-open">ทำเสร็จแล้ว กรอกผลเลย</button></section>';
-    }
-
-    html += '<p class="work-hint">กรอกหลังเข้าดำเนินการแล้ว · ช่องที่มี <b class="req">*</b> ต้องกรอก</p><div class="work-form">' +
-      WORK_FIELDS.map(function (f) {
-        var id = 'wf-' + f.k, val = esc(w.v[f.k] || ''), bad = w.err[f.k];
-        var attrs = ' id="' + id + '" data-wf="' + f.k + '"' + (bad ? ' aria-invalid="true" aria-describedby="' + id + '-e"' : '') +
-          (f.ph ? ' placeholder="' + esc(f.ph) + '"' : '') + (f.upper ? ' class="upper" autocapitalize="characters"' : '') +
-          (w.saving ? ' disabled' : '') + ' maxlength="300"';
-        var input = f.area
-          ? '<textarea rows="2"' + attrs + '>' + val + '</textarea>'
-          : '<input type="' + (f.type || 'text') + '"' + attrs + ' value="' + val + '" autocomplete="off"' + (f.type ? '' : ' enterkeyhint="next"') + '>';
-        return '<div class="wf' + (f.type ? ' half' : '') + '"><label for="' + id + '">' + esc(f.label) + (f.req ? ' <b class="req">*</b>' : '') + '</label>' +
-          input + (bad ? '<span class="wf-err" id="' + id + '-e">' + esc(bad) + '</span>' : '') + (f.type || w.saving ? '' : chipsHtml(f, c, w.v[f.k])) + '</div>';
-      }).join('') + '</div>';
+    // ช่องที่ช่างต้องกรอกเองอยู่บน · ช่องที่ระบบเติมให้/ไม่ค่อยได้ใช้ พับไว้แต่เห็นค่าบนหัวข้อ (มีช่องผิดข้างใน = กางให้เอง)
+    var field = function (k) { return fieldHtml(WORK_FIELDS.filter(function (f) { return f.k === k; })[0], c, w); };
+    var bad = WORK_MORE.some(function (k) { return w.err[k]; });
+    if (bad) w.more = true;
+    html += '<p class="work-hint">ช่องที่มี <b class="req">*</b> ต้องกรอก</p><div class="work-form">' + WORK_MAIN.map(field).join('') + '</div>' +
+      '<details class="wf-more" data-more="work"' + (w.more ? ' open' : '') + '><summary><span>ระบบเติมให้แล้ว · แตะเพื่อแก้</span><small id="wf-sum">' + moreSummary(w.v) + '</small></summary>' +
+      '<div class="work-form">' + WORK_MORE.map(field).join('') + '</div></details>';
     html += '<button class="tick-btn todo big" data-action="work-save"' + (w.saving ? ' disabled' : '') + '>' + icon('checkSquare', 22) +
       '<span>' + (w.saving ? 'กำลังบันทึก…' : 'บันทึกผล · เสร็จแล้ว') + '</span></button>';
     if (st !== 'doing' && !w.saving) html += '<button class="text-btn work-skip" data-action="work-cancel">ยกเลิก</button>';
-    return html + '<p class="work-hint center">บันทึกแล้วจะส่งข้อความสรุปเข้ากลุ่มในชื่อคุณ</p></section>';
+    return html + '<p class="work-hint center">บันทึกแล้วส่งสรุปเข้าแชทที่เปิดหน้านี้ ในชื่อคุณ' + (c.group ? '<br>ควรเปิดจากกลุ่ม ' + esc(c.group) : '') + '</p></section>';
+  }
+
+  var WORK_MAIN = ['cause', 'fix', 'used', 'onAt', 'by'];
+  var WORK_MORE = ['area', 'date', 'outAt', 'device', 'trans'];
+
+  function moreSummary(v) {
+    return esc(['ไฟดับ ' + thaiShortYear(v.date) + ' ' + (v.outAt || '-') + ' น.', v.area || 'ยังไม่มีบริเวณ', v.device, v.trans].filter(Boolean).join(' · '));
+  }
+
+  function fieldHtml(f, c, w) {
+    var id = 'wf-' + f.k, val = esc(w.v[f.k] || ''), bad = w.err[f.k];
+    var attrs = ' id="' + id + '" data-wf="' + f.k + '"' + (bad ? ' aria-invalid="true" aria-describedby="' + id + '-e"' : '') +
+      (f.ph ? ' placeholder="' + esc(f.ph) + '"' : '') + (f.upper ? ' class="upper" autocapitalize="characters"' : '') +
+      (w.saving ? ' disabled' : '') + ' maxlength="300"';
+    var input = f.area
+      ? '<textarea rows="2"' + attrs + '>' + val + '</textarea>'
+      : '<input type="' + (f.type || 'text') + '"' + attrs + ' value="' + val + '" autocomplete="off"' + (f.type ? '' : ' enterkeyhint="next"') + '>';
+    if (f.k === 'onAt') {
+      input = '<div class="wf-now">' + input + '<button type="button" class="btn" data-action="wf-now"' + (w.saving ? ' disabled' : '') + '>ตอนนี้</button></div>';
+    }
+    return '<div class="wf' + (f.type && f.k !== 'onAt' ? ' half' : '') + '"><label for="' + id + '">' + esc(f.label) + (f.req ? ' <b class="req">*</b>' : '') + '</label>' +
+      input + (bad ? '<span class="wf-err" id="' + id + '-e">' + esc(bad) + '</span>' : '') + (f.type || w.saving ? '' : chipsHtml(f, c, w.v[f.k])) + '</div>';
   }
 
   // ---- คำที่ใช้บ่อย: ของเครื่องนี้ (rb_hist_v1) ขึ้นก่อน ตามด้วยของทั้งทีมที่ API ส่งมาใน c.suggest ----
@@ -1218,7 +1220,7 @@
     var c = state.caseData;
     if (!c || !state.work || state.work.caseId !== c.caseId) return;
     var w = state.work;
-    if (a === 'work-open') { w.open = true; renderCase(null); focusField(WORK_FIELDS[0].k); return; }
+    if (a === 'work-open') { w.open = true; renderCase(null); focusField(WORK_MAIN[0]); return; }
     if (a === 'work-cancel') {
       w.open = false; w.err = {};
       lsSet('rb_work_' + c.caseId, null);
@@ -1241,8 +1243,8 @@
     }
     if (a === 'work-save') {
       w.err = workValidate(w.v);
-      var first = WORK_FIELDS.filter(function (f) { return w.err[f.k]; })[0];
-      if (first) { renderCase(null); focusField(first.k); return; }
+      var first = WORK_MAIN.concat(WORK_MORE).filter(function (k) { return w.err[k]; })[0];
+      if (first) { renderCase(null); focusField(first); return; }
       var v = {};
       WORK_FIELDS.forEach(function (f) { v[f.k] = String(w.v[f.k] == null ? '' : w.v[f.k]).trim(); if (f.upper) v[f.k] = v[f.k].toUpperCase(); });
       lsSet(WORKER_KEY, v.by);
@@ -1278,6 +1280,8 @@
       if (m) m.remove();
     }
     lsSet('rb_work_' + w.caseId, JSON.stringify(w.v));
+    var sum = document.getElementById('wf-sum');
+    if (sum) sum.innerHTML = moreSummary(w.v);
   }
 
   // ---------- ย้อนหลัง 90 วัน ----------
@@ -1326,8 +1330,8 @@
     } else {
       var pending = state.days.reduce(function (s, d) { return s + d.count - d.doneCount; }, 0);
       html += pending
-        ? '<a class="card pending-card todo" href="#/pending/' + addDays(todayKey(), 1) + '"><div class="ic-wrap">' + icon('alert', 22) + '</div><div style="flex:1"><b>' + pending + ' รายการยังไม่ติ๊ก</b><small>ใน ' + RETENTION + ' วันที่ผ่านมา · แตะเพื่อดูและติ๊ก</small></div>' + icon('chevR') + '</a>'
-        : '<div class="card pending-card done"><div class="ic-wrap">' + icon('checkCircle', 22) + '</div><div><b>ติ๊กครบทุกรายการ</b><small>ใน ' + RETENTION + ' วันที่ผ่านมา · ' + state.days.length + ' วันที่มีรับแจ้ง</small></div></div>';
+        ? '<a class="card pending-card todo" href="#/pending/' + addDays(todayKey(), 1) + '"><div class="ic-wrap">' + icon('alert', 22) + '</div><div style="flex:1"><b>' + pending + ' งานยังไม่เสร็จ</b><small>ใน ' + RETENTION + ' วันที่ผ่านมา · แตะเพื่อดูงานค้าง</small></div>' + icon('chevR') + '</a>'
+        : '<div class="card pending-card done"><div class="ic-wrap">' + icon('checkCircle', 22) + '</div><div><b>เสร็จครบทุกงาน</b><small>ใน ' + RETENTION + ' วันที่ผ่านมา · ' + state.days.length + ' วันที่มีรับแจ้ง</small></div></div>';
       if (!state.days.length) html += emptyHtml('ยังไม่มีรายการรับแจ้ง', '');
       var month = '';
       state.days.forEach(function (d, i) {
@@ -1369,7 +1373,7 @@
     }, 350);
   }
 
-  // ---------- รายการที่ยังไม่ติ๊ก (รีเช็คงานค้าง) ----------
+  // ---------- งานค้าง (ยังไม่เสร็จ) ----------
 
   function showPending(before, silent) {
     destroyMap();
@@ -1395,13 +1399,23 @@
 
   function renderPending(error) {
     var includesToday = state.pendingBefore > todayKey();
-    var list = (state.pending || []).filter(function (c) { return !c.hidden; });
+    var all = (state.pending || []).filter(function (c) { return !c.hidden; })
+      .sort(function (a, b) { return a.caseId < b.caseId ? 1 : a.caseId > b.caseId ? -1 : 0; });
+    var groups = [];
+    all.forEach(function (c) {
+      var g = c.group && groups.filter(function (x) { return x.src === c.src; })[0];
+      if (g) g.n++; else if (c.group && c.src) groups.push({ src: c.src, name: c.group, n: 1 });
+    });
+    groups.sort(function (a, b) { return a.src - b.src; });
+    // เปิดจากการ์ดของกลุ่มไหน แสดงงานค้างของกลุ่มนั้นก่อน (แตะ "ทุกกลุ่ม" เพื่อดูทั้งหมด)
+    var src = groups.some(function (g) { return g.src === state.pendingSrc; }) ? state.pendingSrc : 0;
+    var list = all.filter(function (c) { return !src || c.src === src; });
     var left = list.filter(function (c) { return !c.done; }).length;
     var html = demoFlag() + '<header class="topbar solo">' +
       (includesToday ? '' : '<a class="icon-btn" href="#/day/' + state.pendingBefore + '" aria-label="กลับ">' + icon('chevL', 22) + '</a>') +
       '<div class="topbar-text"><div class="topbar-sub">' +
       (includesToday ? 'ทั้งหมดใน ' + RETENTION + ' วัน' : 'ก่อนวันที่ ' + shortDate(state.pendingBefore)) + '</div>' +
-      '<h1>รายการที่ยังไม่ติ๊ก</h1></div>' +
+      '<h1>งานค้าง</h1></div>' +
       '<button class="icon-btn" data-action="refresh" aria-label="โหลดรายการล่าสุด">' + icon('refresh', 22) + '</button></header>' +
       '<main class="content has-nav">';
     if (error) {
@@ -1409,10 +1423,17 @@
     } else if (!state.pending) {
       html += skeletonCards(2);
     } else if (!list.length) {
-      html += emptyHtml('ไม่มีงานค้าง', 'ทุกรายการรับแจ้งถูกติ๊กว่าดำเนินการแล้ว');
+      html += emptyHtml('ไม่มีงานค้าง', 'ทุกงานที่รับแจ้งเสร็จหมดแล้ว');
     } else {
       html += '<section class="card summary"><div class="summary-num"><span class="big" style="color:var(--todo-ink)">' + left + '</span>' +
-        '<span class="lbl">รายการยังไม่ติ๊ก</span></div><div class="summary-foot"><span>ติ๊กได้จากหน้านี้เลย รายการที่ติ๊กแล้วจะหายไปเมื่อโหลดใหม่</span></div></section>';
+        '<span class="lbl">งานยังไม่เสร็จ · ใหม่สุดอยู่บน</span></div></section>';
+      if (groups.length > 1) {
+        var chip = function (key, label, n) {
+          return '<button class="filter-chip" data-action="pending-group" data-src="' + key + '" aria-pressed="' + (src === key) + '">' + esc(label) + ' <span class="n">' + n + '</span></button>';
+        };
+        html += '<div class="chips group-chips" role="group" aria-label="กรองตามกลุ่มที่แจ้ง">' + chip(0, 'ทุกกลุ่ม', all.length) +
+          groups.map(function (g) { return chip(g.src, g.name, g.n); }).join('') + '</div>';
+      }
       var date = '';
       list.forEach(function (c) {
         if (c.reportDate !== date) {
@@ -1483,9 +1504,9 @@
     if (!c) return;
     var next = !c.done;
     var confirmFirst = next ? Promise.resolve(true) : confirmDialog({
-      title: 'ยกเลิกการติ๊ก?',
-      body: 'รายการ #' + c.seq + ' จะกลับไปเป็น “ยังไม่ติ๊ก”',
-      ok: 'ยกเลิกการติ๊ก', danger: true
+      title: 'เปลี่ยนเป็นยังไม่ทำ?',
+      body: 'รายการ #' + c.seq + ' จะกลับไปเป็น “ยังไม่ทำ” และนับเป็นงานค้าง',
+      ok: 'เปลี่ยน', danger: true
     });
     confirmFirst.then(function (yes) {
       if (!yes) return;
@@ -1831,12 +1852,12 @@
         if (state.view === 'map') destroyMap(); // วาดแผนที่ใหม่ หมุดตามกลุ่มที่เลือก
         renderDay();
         break;
+      case 'pending-group': state.pendingSrc = Number(el.getAttribute('data-src')) || 0; renderPending(); break;
       case 'toggle-hidden': state.hiddenOpen = !state.hiddenOpen; renderDay(); break;
       case 'tick': toggleTick(id); break;
       case 'hide': setHidden(id, true); break;
       case 'unhide': setHidden(id, false); break;
       case 'open-photo': e.preventDefault(); openPhoto(el.getAttribute('data-file')); break;
-      case 'gallery': state.galleryIdx = Number(el.getAttribute('data-idx')); renderCase(null); break;
       case 'close': if (e.target === el || el.tagName === 'BUTTON') closeOverlay(); break;
       case 'confirm-yes': var r = confirmResolve; confirmResolve = null; overlay.innerHTML = ''; if (r) r(true); break;
       case 'confirm-no': closeOverlay(); break;
@@ -1851,6 +1872,10 @@
       case 'back': history.back(); break;
       case 'work-start': case 'work-open': case 'work-cancel': case 'work-save': case 'work-reopen': workAction(a); break;
       case 'wf-pick': pickChip(el); break;
+      case 'wf-now':
+        var onAt = document.getElementById('wf-onAt');
+        if (onAt && !onAt.disabled) { onAt.value = nowHHMM(); onWorkInput(onAt); }
+        break;
       case 'wp-del': case 'wp-retry': case 'wp-drop': wpAction(a, el); break;
       case 'group-join': case 'group-dismiss': case 'group-remove': case 'samejob': case 'repeat': case 'repeat-undo': groupAction(a, el); break;
     }
@@ -1871,6 +1896,13 @@
   document.addEventListener('change', function (e) {
     if (e.target.hasAttribute && e.target.hasAttribute('data-wp')) wpPick(e.target);
   });
+
+  // จำว่ากล่องพับไหนเปิดอยู่ วาดหน้าใหม่แล้วไม่หุบเอง (toggle ไม่ bubble จึงฟังแบบ capture)
+  document.addEventListener('toggle', function (e) {
+    var k = e.target.getAttribute && e.target.getAttribute('data-more');
+    if (k === 'case') state.moreOpen = e.target.open;
+    else if (k === 'work' && state.work) state.work.more = e.target.open;
+  }, true);
 
   // คีย์บอร์ด: Esc ปิด · Tab วนอยู่ในหน้าต่างที่เปิดอยู่ ไม่หลุดไปข้างหลัง
   document.addEventListener('keydown', function (e) {
@@ -1957,7 +1989,18 @@
     // ระหว่างรอ LINE เข้าสู่ระบบ แสดงหน้ารายการไว้เลย: มีรายการเก่าในเครื่องก็แสดงรายการนั้น
     // ไม่มีก็แสดงโครงหน้ารอโหลด (ยังไม่เรียก API จนกว่า LIFF พร้อม)
     var h = parseHash();
-    if (!DEMO && h.name === 'day' && (!h.arg || h.arg === state.date)) {
+    // เปิดจากการ์ดในกลุ่ม: ?case=<caseId> = เคสนั้น · ?pending=<บอท 1|2> = งานค้างของกลุ่มนั้น
+    var cm = location.search.match(/[?&]case=([\w-]{1,40})/);
+    var pm = location.search.match(/[?&]pending=(\d)/);
+    if (pm) state.pendingSrc = Number(pm[1]);
+    if (!DEMO && !location.hash && cm) {
+      state.screen = 'case';
+      renderCase(null);
+    } else if (!DEMO && !location.hash && pm) {
+      state.screen = 'pending';
+      state.pendingBefore = addDays(todayKey(), 1);
+      renderPending();
+    } else if (!DEMO && h.name === 'day' && (!h.arg || h.arg === state.date)) {
       state.day = savedDay(state.date);
       state.loading = true;
       renderDay();
@@ -1965,9 +2008,7 @@
     ready.then(function () {
       // ชื่อผู้ใช้มากับคำตอบของ API ทุกครั้ง ไม่ต้องเรียก 'me' แยก (ประหยัดไป 1 รอบ)
       if (DEMO) Api.call('me').then(function (me) { state.me = me; });
-      // ปุ่ม "เปิดเคส" จากการ์ดที่บอทตอบในกลุ่ม: ?case=<caseId>
-      var cm = location.search.match(/[?&]case=([\w-]{1,40})/);
-      if (!location.hash) history.replaceState(null, '', cm ? '#/case/' + cm[1] : '#/day/' + state.date);
+      if (!location.hash) history.replaceState(null, '', cm ? '#/case/' + cm[1] : pm ? '#/pending/' + addDays(todayKey(), 1) : '#/day/' + state.date);
       route();
     }, function (e) {
       initDone = true;
@@ -2162,6 +2203,7 @@
     function top(list) { var g = ginfo(); return list.filter(function (c) { return !g.of[c.caseId]; }); }
     function dto(c) {
       var o = Object.assign({}, c); delete o.parts;
+      o.src = DEMO_GROUPS.indexOf(c.group) + 1;
       var g = ginfo(); o.groupOf = g.of[c.caseId] || ''; o.groupSize = g.size[c.caseId] || 0;
       return o;
     }

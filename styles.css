@@ -379,20 +379,6 @@ a { color: inherit; }
 
 /* ---------- รายละเอียด ---------- */
 
-.gallery { margin-bottom: 12px; }
-.gallery-main {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--r-card);
-  overflow: hidden;
-  border: 1px solid var(--line);
-  padding: 0;
-  background: #DDE1E8;
-  display: block;
-}
-.gallery-main img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.gallery .thumbs .thumb[aria-current="true"] { outline: 3px solid var(--primary); outline-offset: -3px; }
-.no-photo { border-radius: var(--r-card); border: 1px dashed #B6BAC4; padding: 18px; color: var(--ink-3); display: flex; gap: 8px; align-items: center; justify-content: center; margin-bottom: 12px; }
 
 .detail-card { padding: 16px; }
 .detail-card h2 { margin: 8px 0 0; font-size: 20px; line-height: 1.4; overflow-wrap: anywhere; }
@@ -635,14 +621,6 @@ button.datebar-mid u { text-underline-offset: 2px; color: #fff; }
 
 .work-card { padding: 16px; margin-top: 14px; }
 .work-card h3 { margin: 0; font-size: 17px; }
-.work-steps { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.work-steps li {
-  display: flex; align-items: center; justify-content: center; gap: 4px;
-  min-height: 34px; border-radius: var(--r-chip);
-  background: #F1F2F5; color: var(--ink-3); font-size: 14px; font-weight: 600;
-}
-.work-steps li.past { background: var(--done-bg); color: var(--done-ink); }
-.work-steps li.now { background: var(--primary); color: #fff; }
 .work-note { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 14px; color: var(--geo-ink); }
 .work-note.done { color: var(--done-ink); }
 .work-hint { margin: 12px 0 0; font-size: 14px; color: var(--ink-3); }
@@ -765,3 +743,46 @@ button.datebar-mid u { text-underline-offset: 2px; color: #fff; }
   align-items: center; justify-content: center; gap: 4px; color: var(--primary); font-weight: 700; font-size: 14px; cursor: pointer; min-height: 44px;
 }
 .wp-add:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+/* ---------- หน้าเคสใช้ง่ายขึ้น (23 ธ.ค. 2569) ---------- */
+.nowrap { white-space: nowrap; }
+.detail-card .place { display: flex; gap: 6px; font-size: 15px; }
+.detail-card .place .ic { flex: none; margin-top: 3px; }
+.case-meta { margin: 12px 0 0; font-size: 14px; color: var(--ink-3); overflow-wrap: anywhere; }
+.detail-card .btn { min-height: 52px; font-size: 17px; }
+.status { overflow-wrap: anywhere; }
+.content.has-bar { padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
+.work-bar {
+  position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: 100%; max-width: 560px; z-index: 20;
+  background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(23, 24, 28, .08);
+  padding: 8px 16px calc(12px + env(safe-area-inset-bottom));
+}
+.work-bar p { margin: 0 0 6px; font-size: 13px; color: var(--ink-3); text-align: center; }
+.work-bar-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.work-bar .btn { min-height: 56px; font-size: 17px; padding: 0 8px; }
+.work-bar .btn[disabled] { opacity: .7; }
+body:has(.work-bar) .toast { bottom: calc(110px + env(safe-area-inset-bottom)); }
+.more-card { padding: 4px 16px; margin-top: 14px; }
+.more-card[open] { padding-bottom: 12px; }
+.more-card summary, .wf-more summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; cursor: pointer; list-style: none; font-weight: 600;
+}
+.more-card summary::-webkit-details-marker, .wf-more summary::-webkit-details-marker { display: none; }
+.more-card summary small { margin-left: auto; color: var(--ink-3); font-size: 13px; font-weight: 500; text-align: right; }
+.more-card summary::after, .wf-more summary::after { content: '▾'; color: var(--ink-3); flex: none; }
+.more-card[open] summary::after, .wf-more[open] summary::after { content: '▴'; }
+.more-card summary:focus-visible, .wf-more summary:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 8px; }
+.more-card .audit li { padding: 10px 0; }
+.wf-more { margin-top: 14px; border: 1px solid var(--line); border-radius: var(--r-btn); padding: 6px 12px; background: #F8F9FB; }
+.wf-more[open] { padding-bottom: 14px; }
+.wf-more summary { flex-wrap: wrap; position: relative; padding-right: 20px; row-gap: 0; }
+.wf-more summary::after { position: absolute; right: 0; top: 12px; }
+.wf-more summary small { flex-basis: 100%; color: var(--ink-2); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; padding-bottom: 6px; }
+.wf-more .wf input { background: #fff; }
+.wf-now { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.wf-now .btn { width: auto; padding: 0 18px; }
+.to-pending { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; margin-top: 10px; color: var(--primary); font-weight: 600; text-decoration: none; }
+.grp-tag, .nav-label { font-size: 13px; }
+.month a { display: inline-block; padding: 11px 0; margin: -11px 0; }
+.summary + .group-chips { margin-top: 12px; }
+.case-list + .case-list { margin-top: 12px; }
