@@ -786,3 +786,12 @@ body:has(.work-bar) .toast { bottom: calc(110px + env(safe-area-inset-bottom)); 
 .month a { display: inline-block; padding: 11px 0; margin: -11px 0; }
 .summary + .group-chips { margin-top: 12px; }
 .case-list + .case-list { margin-top: 12px; }
+/* งานค้างเกิน 30 วัน (พับไว้ท้ายหน้างานค้าง) */
+.old-pending { margin-top: 24px; border-top: 1px solid var(--line); }
+.old-pending summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; cursor: pointer; list-style: none; font-weight: 600; }
+.old-pending summary::-webkit-details-marker { display: none; }
+.old-pending summary small { margin-left: auto; color: var(--ink-2); font-size: 14px; font-weight: 500; text-align: right; }
+.old-pending summary::after { content: '▾'; color: var(--ink-2); flex: none; }
+.old-pending[open] summary::after { content: '▴'; }
+.old-pending summary:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 8px; }
+.old-pending p { margin: 0 0 12px; color: var(--ink-2); font-size: 16px; }

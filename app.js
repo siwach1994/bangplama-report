@@ -5,6 +5,7 @@
   var CFG = window.APP_CONFIG || {};
   var DEMO = /[?&]demo=1\b/.test(location.search) || !CFG.LIFF_ID || !CFG.API_URL;
   var RETENTION = Number(CFG.RETENTION_DAYS) || 90;
+  var PENDING_DAYS = 30; // งานค้างเก่ากว่านี้ไม่นับในตัวเลขเตือน พับไว้ท้ายหน้างานค้าง (ตรงกับ PENDING_DAYS ใน config.gs)
   var GROUP_LABEL = CFG.GROUP_LABEL || 'กลุ่มมดงาน';
 
   // ---------- วันที่/ข้อความ ----------
@@ -178,7 +179,7 @@
     hiddenOpen: false,
     me: { name: '' },
     caseData: null,
-    pendingSrc: 0, caseBack: '', moreOpen: false,
+    pendingSrc: 0, caseBack: '', moreOpen: false, pendingOldOpen: false,
     days: null,
     searchQ: '',
     searchResults: null,
@@ -1401,20 +1402,28 @@
     var includesToday = state.pendingBefore > todayKey();
     var all = (state.pending || []).filter(function (c) { return !c.hidden; })
       .sort(function (a, b) { return a.caseId < b.caseId ? 1 : a.caseId > b.caseId ? -1 : 0; });
+    // งานเก่ากว่า 30 วันแยกไว้ท้ายหน้า ตัวเลขทุกจุดนับเฉพาะงานช่วงล่าสุด (เปิดดูย้อนไปก่อนช่วงนั้น = ไม่แยก)
+    var cut = addDays(todayKey(), -PENDING_DAYS);
+    var split = state.pendingBefore > cut;
+    var isOld = function (c) { return split && c.reportDate < cut; };
     var groups = [];
     all.forEach(function (c) {
-      var g = c.group && groups.filter(function (x) { return x.src === c.src; })[0];
-      if (g) g.n++; else if (c.group && c.src) groups.push({ src: c.src, name: c.group, n: 1 });
+      if (!c.group || !c.src) return;
+      var g = groups.filter(function (x) { return x.src === c.src; })[0];
+      if (!g) groups.push(g = { src: c.src, name: c.group, n: 0 });
+      if (!isOld(c) && !c.done) g.n++;
     });
     groups.sort(function (a, b) { return a.src - b.src; });
     // เปิดจากการ์ดของกลุ่มไหน แสดงงานค้างของกลุ่มนั้นก่อน (แตะ "ทุกกลุ่ม" เพื่อดูทั้งหมด)
     var src = groups.some(function (g) { return g.src === state.pendingSrc; }) ? state.pendingSrc : 0;
-    var list = all.filter(function (c) { return !src || c.src === src; });
+    var mine = all.filter(function (c) { return !src || c.src === src; });
+    var list = mine.filter(function (c) { return !isOld(c); });
+    var old = mine.filter(isOld);
     var left = list.filter(function (c) { return !c.done; }).length;
     var html = demoFlag() + '<header class="topbar solo">' +
       (includesToday ? '' : '<a class="icon-btn" href="#/day/' + state.pendingBefore + '" aria-label="กลับ">' + icon('chevL', 22) + '</a>') +
       '<div class="topbar-text"><div class="topbar-sub">' +
-      (includesToday ? 'ทั้งหมดใน ' + RETENTION + ' วัน' : 'ก่อนวันที่ ' + shortDate(state.pendingBefore)) + '</div>' +
+      (includesToday ? PENDING_DAYS + ' วันล่าสุด' : 'ก่อนวันที่ ' + shortDate(state.pendingBefore)) + '</div>' +
       '<h1>งานค้าง</h1></div>' +
       '<button class="icon-btn" data-action="refresh" aria-label="โหลดรายการล่าสุด">' + icon('refresh', 22) + '</button></header>' +
       '<main class="content has-nav">';
@@ -1422,27 +1431,36 @@
       html += errorHtml(error, 'refresh');
     } else if (!state.pending) {
       html += skeletonCards(2);
-    } else if (!list.length) {
+    } else if (!all.length) {
       html += emptyHtml('ไม่มีงานค้าง', 'ทุกงานที่รับแจ้งเสร็จหมดแล้ว');
     } else {
-      html += '<section class="card summary"><div class="summary-num"><span class="big" style="color:var(--todo-ink)">' + left + '</span>' +
+      if (list.length) html += '<section class="card summary"><div class="summary-num"><span class="big" style="color:var(--todo-ink)">' + left + '</span>' +
         '<span class="lbl">งานยังไม่เสร็จ · ใหม่สุดอยู่บน</span></div></section>';
       if (groups.length > 1) {
         var chip = function (key, label, n) {
           return '<button class="filter-chip" data-action="pending-group" data-src="' + key + '" aria-pressed="' + (src === key) + '">' + esc(label) + ' <span class="n">' + n + '</span></button>';
         };
-        html += '<div class="chips group-chips" role="group" aria-label="กรองตามกลุ่มที่แจ้ง">' + chip(0, 'ทุกกลุ่ม', all.length) +
+        html += '<div class="chips group-chips" role="group" aria-label="กรองตามกลุ่มที่แจ้ง">' + chip(0, 'ทุกกลุ่ม', all.filter(function (c) { return !isOld(c) && !c.done; }).length) +
           groups.map(function (g) { return chip(g.src, g.name, g.n); }).join('') + '</div>';
       }
-      var date = '';
-      list.forEach(function (c) {
-        if (c.reportDate !== date) {
-          date = c.reportDate;
-          var n = list.filter(function (x) { return x.reportDate === date; }).length;
-          html += '<h2 class="month"><a href="#/day/' + date + '">' + thaiDate(date) + '</a> · ' + n + ' รายการ</h2>';
-        }
-        html += '<div class="case-list">' + caseCardHtml(c) + '</div>';
-      });
+      var byDate = function (cases) {
+        var date = '', out = '';
+        cases.forEach(function (c) {
+          if (c.reportDate !== date) {
+            date = c.reportDate;
+            var n = cases.filter(function (x) { return x.reportDate === date; }).length;
+            out += '<h2 class="month"><a href="#/day/' + date + '">' + thaiDate(date) + '</a> · ' + n + ' รายการ</h2>';
+          }
+          out += '<div class="case-list">' + caseCardHtml(c) + '</div>';
+        });
+        return out;
+      };
+      html += list.length ? byDate(list) : emptyHtml('ไม่มีงานค้าง', split ? 'ไม่มีงานค้างใน ' + PENDING_DAYS + ' วันล่าสุด' : 'ทุกงานที่รับแจ้งเสร็จหมดแล้ว');
+      if (old.length) {
+        html += '<details class="old-pending" data-more="pending-old"' + (state.pendingOldOpen ? ' open' : '') + '><summary><span>ค้างเกิน ' + PENDING_DAYS + ' วัน</span><small>' +
+          old.filter(function (c) { return !c.done; }).length + ' งาน · ไม่นับในตัวเลข</small></summary>' +
+          '<p>งานที่ทำเสร็จแล้ว กด “กดเมื่อทำเสร็จแล้ว” เพื่อเอาออกจากรายการ</p>' + byDate(old) + '</details>';
+      }
     }
     app.innerHTML = html + '</main>' + bottomNav(includesToday ? 'pending' : '');
     hydratePhotos(app);
@@ -1901,6 +1919,7 @@
   document.addEventListener('toggle', function (e) {
     var k = e.target.getAttribute && e.target.getAttribute('data-more');
     if (k === 'case') state.moreOpen = e.target.open;
+    else if (k === 'pending-old') state.pendingOldOpen = e.target.open;
     else if (k === 'work' && state.work) state.work.more = e.target.open;
   }, true);
 
@@ -2117,7 +2136,7 @@
     // วันก่อนหน้า
     var rnd = (function (s) { return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; })(42);
     [[1, 6, 2], [2, 2, 0], [3, 3, 1], [4, 4, 0], [6, 1, 0], [7, 5, 0], [9, 2, 0], [12, 3, 0], [13, 1, 0], [15, 4, 0],
-      [18, 2, 0], [21, 3, 0], [24, 1, 0], [27, 2, 0], [31, 3, 0], [34, 1, 0], [38, 2, 0], [45, 4, 0], [52, 1, 0],
+      [18, 2, 0], [21, 3, 0], [24, 1, 0], [27, 2, 0], [31, 3, 0], [34, 1, 0], [38, 2, 0], [45, 4, 2], [52, 1, 0],
       [60, 2, 0], [67, 3, 0], [75, 1, 0], [83, 2, 0]].forEach(function (d) {
       var date = addDays(today, -d[0]);
       for (var i = 0; i < d[1]; i++) {
@@ -2243,7 +2262,7 @@
         return {
           date: p.date, cases: vis.map(dto), hiddenCases: list.filter(function (c) { return c.hidden; }).map(dto),
           summary: { total: vis.length, done: vis.filter(function (c) { return c.done; }).length },
-          carryoverCount: carry(p.date).length
+          carryoverCount: carry(p.date).filter(function (c) { return c.reportDate >= addDays(today, -PENDING_DAYS); }).length
         };
       },
       carryover: function (p) { var l = carry(p.before); return { before: p.before, count: l.length, cases: l.map(dto) }; },
